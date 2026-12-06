@@ -1648,3 +1648,39 @@
   .er-seg.is-playing,
   .er-wizard-bar-fill { transition: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* 1.7.0 学习增强：分级标注 / 拼写复习 / 复习热力图                     */
+/* ------------------------------------------------------------------ */
+.er-root .er-seg-ink.er-new-word {
+  color: var(--text-accent) !important;
+  border-bottom: 1px dashed var(--text-accent);
+  cursor: help;
+}
+.er-root .er-seg-ink.er-new-word:hover {
+  background: rgba(217, 138, 61, 0.24);
+  border-radius: 3px;
+}
+.er-wp-known { margin-right: 4px; }
+.er-spell-hint { color: var(--text-muted); font-size: 0.88em; margin: 6px 0 12px; }
+.er-spell-card { display: flex; flex-direction: column; gap: 10px; }
+.er-spell-say { align-self: flex-start; padding: 6px 12px; }
+.er-spell-ctx { color: var(--text-muted); font-size: 0.9em; line-height: 1.5; }
+.er-spell-input {
+  width: 100%; box-sizing: border-box;
+  font-size: 1.25em; letter-spacing: 0.06em;
+  padding: 9px 11px; border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary); color: var(--text-normal);
+}
+.er-spell-input:focus { border-color: var(--interactive-accent); outline: none; }
+.er-spell-submit { align-self: flex-start; }
+.er-spell-feedback { min-height: 1.7em; font-size: 1.1em; letter-spacing: 0.06em; }
+.er-spell-ok, .er-spell-good { color: var(--text-success); }
+.er-spell-no, .er-spell-bad { color: var(--text-error); }
+.er-spell-bad { background: rgba(220, 53, 69, 0.16); border-radius: 3px; padding: 0 1px; }
+.er-st-heat-cell.is-v { cursor: pointer; }
+.er-st-heat-cell.is-v:hover { outline: 1px solid var(--text-accent); }
+@media (prefers-reduced-motion: reduce) {
+  .er-spell-bad, .er-spell-good { transition: none; }
+}
