@@ -103,6 +103,42 @@ const QUOTE_TAG = 'english/quote';
 const QUOTE_TITLE = '英语精听引用';
 const QUOTE_NOTICE = '已引用到「英语精听引用.md」（点时间戳可跳回原句）';
 
+/* 1.7.1: 当前句高亮颜色（预设 + 自定义色号） */
+const HL_PRESETS = {
+  amber: { label: '琥珀（默认）', hex: '#d98a3d', strong: '#b96a1f' },
+  blue: { label: '晴空蓝', hex: '#3b82f6' },
+  green: { label: '薄荷绿', hex: '#16a34a' },
+  purple: { label: '薰衣紫', hex: '#8b5cf6' },
+  pink: { label: '樱花粉', hex: '#ec4899' },
+  gray: { label: '石墨灰', hex: '#64748b' },
+};
+const HL_DEFAULT = 'amber';
+const HL_CUSTOM_FALLBACK = '#3b82f6';
+function resolveHighlightColor(value) {
+  const preset = HL_PRESETS[value];
+  if (preset) {
+    const n = parseInt(preset.hex.slice(1), 16);
+    return {
+      rgb: `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`,
+      strong: preset.strong || preset.hex,
+      hex: preset.hex,
+    };
+  }
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(String(value || '').trim());
+  if (!m) return resolveHighlightColor(HL_DEFAULT);
+  const hex = '#' + m[1].toLowerCase();
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const dark = (x) => Math.round(x * 0.82).toString(16).padStart(2, '0');
+  return { rgb: `${r}, ${g}, ${b}`, strong: '#' + dark(r) + dark(g) + dark(b), hex };
+}
+function applyHighlightColorTo(root, value) {
+  if (!root || !root.style || typeof root.style.setProperty !== 'function') return;
+  const c = resolveHighlightColor(value);
+  root.style.setProperty('--er-hl-rgb', c.rgb);
+  root.style.setProperty('--er-hl-strong', c.strong);
+}
+
 const DEFAULT_SETTINGS = {
   noteFolder: 'English',
   vocabFile: 'English/生词本.md',
@@ -127,6 +163,7 @@ const DEFAULT_SETTINGS = {
   shadowGate: false,
   segSearch: true,
   focusCurrent: true,
+  highlightColor: 'amber',
   cacheAudio: true,
   markNewWords: false,
   wordLevel: 0,
@@ -1225,6 +1262,7 @@ class EnglishReaderView extends ItemView {
     root.addClass('er-root');
     this._rootEl = root;
     root.toggleClass('focus-current', this.data.settings.focusCurrent !== false);
+    applyHighlightColorTo(root, this.data.settings.highlightColor);
     try {
       const side = root.createDiv('er-side');
       this.renderSide(side);
@@ -5141,6 +5179,44 @@ class EnglishReaderSettingTab extends PluginSettingTab {
         if (this.plugin.view && this.plugin.view.render) this.plugin.view.render();
       }));
 
+    let customColorInput = null;
+    const hlCurrent = this.plugin.data.settings.highlightColor || HL_DEFAULT;
+    new Setting(containerEl)
+      .setName('当前句高亮颜色')
+      .setDesc('播放时当前句的底色、文字与左侧竖条颜色。可选预设，也可填 6 位十六进制色号（如 #3b82f6）。改完立即生效，默认琥珀色。')
+      .addDropdown((d) => {
+        const opts = {};
+        for (const [k, v] of Object.entries(HL_PRESETS)) opts[k] = v.label;
+        opts.custom = '自定义色号';
+        d.addOptions(opts);
+        d.setValue(HL_PRESETS[hlCurrent] ? hlCurrent : 'custom');
+        d.onChange(async (v) => {
+          const typed = String((customColorInput && customColorInput.getValue && customColorInput.getValue()) || '').trim();
+          const val = v === 'custom'
+            ? (/^#?[0-9a-fA-F]{6}$/.test(typed) ? (typed.startsWith('#') ? typed : '#' + typed) : HL_CUSTOM_FALLBACK)
+            : v;
+          if (v === 'custom' && customColorInput && customColorInput.setValue) {
+            customColorInput.setValue(val.startsWith('#') ? val : '#' + val);
+          }
+          this.plugin.data.settings.highlightColor = val;
+          await this.plugin.save();
+          applyHighlightColorTo(this.plugin.view && this.plugin.view._rootEl, val);
+        });
+      })
+      .addText((t) => {
+        customColorInput = t;
+        t.setPlaceholder('#3b82f6');
+        t.setValue(HL_PRESETS[hlCurrent] ? HL_CUSTOM_FALLBACK : (hlCurrent || HL_CUSTOM_FALLBACK));
+        t.onChange(async (v) => {
+          const raw = String(v || '').trim();
+          if (!/^#?[0-9a-fA-F]{6}$/.test(raw)) return;
+          const val = (raw.startsWith('#') ? raw : '#' + raw).toLowerCase();
+          this.plugin.data.settings.highlightColor = val;
+          await this.plugin.save();
+          applyHighlightColorTo(this.plugin.view && this.plugin.view._rootEl, val);
+        });
+      });
+
     new Setting(containerEl)
       .setName('字幕全文搜索')
       .addToggle((t) => t.setValue(this.plugin.data.settings.segSearch !== false).onChange(async (v) => {
@@ -6947,3 +7023,4 @@ module.exports.__audioCache = { AUDIO_CACHE_MAX_ITEMS, AUDIO_CACHE_MAX_BYTES, au
 module.exports.__enDict = { loadInlineEnDict, INLINE_EN_DICT_GZ, count: 18881 };
 module.exports.__lookupEnglish = lookupEnglish;
 module.exports.__learn170 = { loadLevelMap, wordLevel, appendInk, clipFromSeg, playVocabClip, logReview, vocabHeatmapWeeks, SpellReviewModal, LEVEL_DATA_GZ };
+module.exports.__highlight = { HL_PRESETS, HL_DEFAULT, resolveHighlightColor, applyHighlightColorTo };

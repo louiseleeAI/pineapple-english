@@ -1520,6 +1520,9 @@
   /* P2 品牌色：暖琥珀，只用于品牌标识、播放按钮、当前句 */
   --er-brand: #d98a3d;
   --er-brand-strong: #b96a1f;
+  /* 1.7.1: 当前句高亮，由设置页写入；默认保持原琥珀色 */
+  --er-hl-rgb: 217, 138, 61;
+  --er-hl-strong: #b96a1f;
 }
 
 /* P2: 品牌标识与主播放按钮 */
@@ -1592,7 +1595,7 @@
 /* 外层：整句一根左竖条，用伪元素不影响文字位置 */
 .er-root.focus-current .er-seg.is-playing .er-seg-text {
   position: relative;
-  color: var(--er-brand-strong);
+  color: var(--er-hl-strong);
   font-weight: 500;
 }
 .er-root.focus-current .er-seg.is-playing .er-seg-text::before {
@@ -1603,12 +1606,12 @@
   bottom: 2px;
   width: 2px;
   border-radius: 1px;
-  background: var(--er-brand);
+  background: rgb(var(--er-hl-rgb));
   z-index: 1;
 }
 /* 内层 inline span：底色逐行贴合，长句最后一行不拖空尾巴 */
 .er-root.focus-current .er-seg.is-playing .er-seg-ink {
-  background: rgba(217, 138, 61, 0.18);
+  background: rgba(var(--er-hl-rgb), 0.18);
   border-radius: 4px;
   padding: 2px 6px;
   margin: -2px -6px;
@@ -1658,7 +1661,7 @@
   cursor: help;
 }
 .er-root .er-seg-ink.er-new-word:hover {
-  background: rgba(217, 138, 61, 0.24);
+  background: rgba(var(--er-hl-rgb), 0.24);
   border-radius: 3px;
 }
 .er-wp-known { margin-right: 4px; }
