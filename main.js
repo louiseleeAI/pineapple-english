@@ -1954,12 +1954,21 @@ class EnglishReaderView extends ItemView {
       b2.onclick = () => this.openPasteTranscript(it);
       const st = this.data.settings;
       const whisperReady = !Platform.isMobile && !!(st.whisperDir && st.whisperPython && st.whisperModelDir);
-      if (it.audio && whisperReady) {
-        const mins = it.duration ? Math.max(1, Math.round(it.duration / 60 / 10)) : 3;
-        const b4 = row.createEl('button', { cls: 'mod-cta', text: '本地转写这一集（约 ' + mins + ' 分钟）' });
-        b4.onclick = () => this.runWhisper(it);
+      if (it.audio && Platform.isMobile) {
+        box.createDiv({ cls: 'er-hint', text: '本地转写需要在电脑上使用，手机端暂不支持。' });
       } else if (it.audio) {
-        box.createDiv({ cls: 'er-hint', text: '提示：配置「本地转写」后，没字幕的节目可以一键生成逐句字幕（免费离线）。' });
+        const mins = it.duration ? Math.max(1, Math.round(it.duration / 60 / 10)) : 3;
+        const b4 = row.createEl('button', {
+          cls: 'mod-cta',
+          text: whisperReady ? '本地转写这一集（约 ' + mins + ' 分钟）' : '一键安装本地转写并转写这一集',
+        });
+        b4.onclick = () => {
+          if (whisperReady) this.runWhisper(it);
+          else new AsrWizardModal(this.app, this.plugin).open();
+        };
+        if (!whisperReady) {
+          box.createDiv({ cls: 'er-hint', text: '首次点这个按钮会自动打开安装向导，装好后再点一次即可转写这一集（免费离线）。' });
+        }
       }
       const b3 = row.createEl('button', { text: '用整篇原文当字幕' });
       b3.onclick = () => {
@@ -4229,11 +4238,13 @@ class WelcomeModal extends Modal {
     el.createEl('h3', { text: '想开自动转写 / 跟读打分加速？' });
     el.createEl('p', {
       cls: 'er-hint',
-      text: '最简单：到 设置 → 第三方插件 → ' + name + '，点最上面的「一键安装本地转写」，插件会自动装好依赖、脚本和模型，全程在本机完成。不想配也完全不影响使用。',
+      text: '最简单：点下面的「一键安装本地转写（可选）」按钮，插件会自动装好依赖、脚本和模型，全程在本机完成；也可以到 设置 → 第三方插件 → ' + name + ' 里打开。不想配也完全不影响使用。',
     });
 
     const row = el.createDiv('er-welcome-btns');
     row.createEl('button', { cls: 'mod-cta', text: '开始使用' }).onclick = () => this.close();
+    const install = row.createEl('button', { text: '一键安装本地转写（可选）' });
+    install.onclick = () => { this.close(); new AsrWizardModal(this.app, this.plugin).open(); };
     const go = row.createEl('button', { text: '打开设置（可选）' });
     go.onclick = () => {
       this.close();
@@ -6175,9 +6186,15 @@ class EnglishReaderPlugin extends Plugin {
 
     onProgress({ phase: '下载音频', pct: 0 });
     if (!fs.existsSync(audioPath) || fs.statSync(audioPath).size < 10000) {
-      const res = await requestUrl({ url: it.audio });
+      let res;
+      try {
+        res = await requestUrl({ url: it.audio });
+      } catch (e) {
+        const detail = (((e && e.message) || String(e)) + '').slice(0, 120);
+        throw new Error('音频下载失败：可能是地区限制或网络问题。建议换源 / 手动粘贴字幕 / 检查代理（' + detail + '）');
+      }
       const buf = Buffer.from(res.arrayBuffer);
-      if (buf.length < 10000) throw new Error('音频下载失败（只有 ' + buf.length + ' 字节）');
+      if (buf.length < 10000) throw new Error('音频下载失败（只有 ' + buf.length + ' 字节）：链接失效或地区限制，建议换源 / 手动粘贴字幕。');
       fs.writeFileSync(audioPath, buf);
     }
     // 转写前先把音频留一份到本地缓存（断网可重听），上限 30 集 / 1GB
